@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>My Order App</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        #statusMessage { font-weight: bold; color: blue; margin-top: 10px; }
+        li { margin-bottom: 10px; }
+        button { margin-left: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h1>🍔 Place a New Order</h1>
+    
+    <input type="text" id="itemName" placeholder="What do you want to order?">
+    <input type="number" id="itemQuantity" value="1" min="1" style="width: 50px;">
+    <button onclick="submitOrder()">Place Order</button>
+    
+    <p id="statusMessage"></p>
+
+    <h2>📦 All Orders</h2>
+    <ul id="orderList"></ul>
+
+    <script>
+        const BASE_URL = "http://127.0.0.1:5000";
+        // --- 1. CREATE (POST) ---
+        async function submitOrder() {
+            const itemBox = document.getElementById("itemName");
+            const qtyBox = document.getElementById("itemQuantity");
+            
+            const orderData = {
+                item_name: itemBox.value,
+                quantity: qtyBox.value
+            };
+
+            const response = await fetch(`${BASE_URL}/add_order`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(orderData)
+            });
+
+            const result = await response.json();
+            document.getElementById("statusMessage").innerText = result.message;
+
+            itemBox.value = ""; // Clear input
+            qtyBox.value = "1"; // Reset quantity
+            
+            loadOrders(); // Refresh the list automatically
+        }
+
+        // --- 2. READ (GET) ---
+        async function loadOrders() {
+            const response = await fetch(`${BASE_URL}/get_orders`);
+            const orders = await response.json();
+
+            const list = document.getElementById("orderList");
+            list.innerHTML = ""; // Clear old list
+
+            orders.forEach(order => {
+                const li = document.createElement("li");
+                // Note: We use backticks ` here so we can insert variables easily
+                li.innerHTML = `
+                    Order #${order.id}: <strong>${order.item_name}</strong> (x${order.quantity})
+                    <button onclick="updateOrder(${order.id}, '${order.item_name}')">✏️ Edit</button>
+                    <button onclick="deleteOrder(${order.id})">🗑️ Delete</button>
+                `;
+                list.appendChild(li);
+            });
+        }
+
+        // --- 3. UPDATE (PUT) ---
+        async function updateOrder(id, currentName) {
+            const newName = prompt("Update your item name:", currentName);
+            
+            if (newName && newName !== currentName) {
+                const response = await fetch(`${BASE_URL}/update_order/${id}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ item_name: newName })
+                });
+                
+                const result = await response.json();
+                alert(result.message);
+                loadOrders();
+            }
+        }
+
+        // --- 4. DELETE (DELETE) ---
+        async function deleteOrder(id) {
+            // Added a confirmation box so users don't delete by accident!
+            if(confirm("Are you sure you want to delete this order?")) {
+                const response = await fetch(`${BASE_URL}/delete_order/${id}`, {
+                    method: "DELETE"
+                });
+                const result = await response.json();
+                alert(result.message);
+                loadOrders();
+            }
+        }
+
+        // Load the list immediately when the page opens
+        loadOrders();
+    </script>
+
+</body>
+</html>
